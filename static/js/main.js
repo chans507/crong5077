@@ -13,8 +13,16 @@ function checkAuth() {
   if (nameEl) {
     nameEl.textContent = `👤 ${currentUser.name} (${currentUser.role === 'admin' ? '관리자' : '직원'})`;
   }
+  
+  // 관리자일 경우 관리자 전용 대시보드 탭 활성화
+  const adminTabBtn = document.getElementById('tabBtn_admin');
+  if (adminTabBtn && currentUser.role === 'admin') {
+    adminTabBtn.style.display = 'inline-block';
+  }
+
   initClock();
   loadAttendanceRecords();
+  initLiveChat();
 }
 
 // 로그아웃
@@ -57,6 +65,8 @@ function switchTab(tabId) {
     loadAttendanceRecords();
   } else if (tabId === 'plans') {
     loadMonthlyPlans();
+  } else if (tabId === 'admin') {
+    loadAdminOverview();
   }
 }
 
@@ -227,6 +237,198 @@ async function deletePlan(planId) {
   } catch (err) {
     alert('삭제 처리 중 오류 발생');
   }
+}
+
+// 관리자 대시보드 로드
+let currentAdminData = null;
+
+async function loadAdminOverview() {
+  const dateInput = document.getElementById('adminDateInput');
+  if (!dateInput.value) {
+    dateInput.value = new Date().toISOString().slice(0, 10);
+  }
+  const targetDate = dateInput.value;
+
+  try {
+    const res = await fetch(`/api/admin/overview?date=${targetDate}`);
+    const data = await res.json();
+    currentAdminData = data;
+
+    // 통계 수치 반영
+    document.getElementById('statTotal').textContent = `${data.summary.total}명`;
+    document.getElementById('statWorking').textContent = `${data.summary.working}명`;
+    document.getElementById('statDone').textContent = `${data.summary.done}명`;
+    document.getElementById('statAbsent').textContent = `${data.summary.absent}명`;
+
+    // 직원별 테이블 채우기
+    const tbody = document.getElementById('adminEmployeeTableBody');
+    if (!data.employees || data.employees.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #94a3b8; padding: 20px;">등록된 직원이 없습니다.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = data.employees.map(e => {
+      let badgeClass = 'badge-out';
+      let badgeStyle = 'background: #f1f5f9; color: #64748b;';
+      if (e.status === '근무중') {
+        badgeStyle = 'background: #dcfce7; color: #15803d; font-weight: 700;';
+      } else if (e.status === '퇴근완료') {
+        badgeStyle = 'background: #e0e7ff; color: #4338ca; font-weight: 700;';
+      } else if (e.status === '미출근') {
+        badgeStyle = 'background: #fef3c7; color: #b45309; font-weight: 700;';
+      }
+
+      return `
+        <tr>
+          <td style="font-weight: 600;">${e.name}</td>
+          <td style="color: #64748b;">${e.username}</td>
+          <td style="color: #0f172a; font-weight: 500;">${e.in_time}</td>
+          <td style="color: #0f172a; font-weight: 500;">${e.out_time}</td>
+          <td>
+            <span class="badge" style="${badgeStyle}">
+              ${e.status}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// 출퇴근 기록 CSV 다운로드
+function downloadAttendanceCSV() {
+  if (!currentAdminData || !currentAdminData.all_records || currentAdminData.all_records.length === 0) {
+    alert('다운로드할 출퇴근 기록이 없습니다.');
+    return;
+  }
+
+  let csvContent = '\uFEFF'; // Excel 한글 깨짐 방지 UTF-8 BOM
+  csvContent += '시간,직원명,사번/아이디,구분\n';
+
+  currentAdminData.all_records.forEach(r => {
+    csvContent += `"${r.timestamp}","${r.name}","${r.username}","${r.type}"\n`;
+  });
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `출퇴근기록_${currentAdminData.date}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+// 실시간 채팅 및 접속자 동기화
+let lastChatMsgId = 0;
+let isChatOpen = true;
+
+function toggleChatWidget() {
+  const body = document.getElementById('chatWidgetBody');
+  const btn = document.getElementById('chatToggleBtn');
+  isChatOpen = !isChatOpen;
+  if (isChatOpen) {
+    body.style.display = 'flex';
+    btn.textContent = '−';
+  } else {
+    body.style.display = 'none';
+    btn.textContent = '+';
+  }
+}
+
+function initLiveChat() {
+  // 3초마다 접속자 하트비트 및 새 메시지 동기화
+  syncChat();
+  setInterval(syncChat, 3000);
+}
+
+async function syncChat() {
+  if (!currentUser) return;
+
+  try {
+    const res = await fetch(`/api/chat/sync?username=${encodeURIComponent(currentUser.username)}&name=${encodeURIComponent(currentUser.name)}&last_id=${lastChatMsgId}`);
+    const data = await res.json();
+
+    // 1. 현재 접속자 명단 렌더링
+    const onlineBadge = document.getElementById('chatOnlineBadge');
+    const onlineCountText = document.getElementById('onlineCountText');
+    const onlineList = document.getElementById('onlineUsersList');
+
+    if (onlineBadge) onlineBadge.textContent = data.online_users.length;
+    if (onlineCountText) onlineCountText.textContent = `${data.online_users.length}명`;
+
+    if (onlineList) {
+      onlineList.innerHTML = data.online_users.map(u => `
+        <span class="user-chip">${u.name}${u.username === currentUser.username ? ' (나)' : ''}</span>
+      `).join('');
+    }
+
+    // 2. 새 채팅 메시지 렌더링
+    if (data.messages && data.messages.length > 0) {
+      const msgBox = document.getElementById('chatMessagesBox');
+      
+      // 첫 로드 시 환영 문구 제거
+      if (lastChatMsgId === 0 && data.messages.length > 0) {
+        msgBox.innerHTML = '';
+      }
+
+      data.messages.forEach(m => {
+        const isMe = m.username === currentUser.username;
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `chat-bubble ${isMe ? 'chat-bubble-me' : 'chat-bubble-other'}`;
+        
+        let innerHTML = '';
+        if (!isMe) {
+          innerHTML += `<div class="chat-sender-name">${m.name}</div>`;
+        }
+        innerHTML += `<div>${escapeHtml(m.message)}</div>`;
+        innerHTML += `<div class="chat-time-text">${m.created_at}</div>`;
+
+        msgDiv.innerHTML = innerHTML;
+        msgBox.appendChild(msgDiv);
+        lastChatMsgId = Math.max(lastChatMsgId, m.id);
+      });
+
+      // 스크롤 맨 아래로 이동
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+  } catch (err) {
+    console.error('Chat sync error:', err);
+  }
+}
+
+async function sendChatMessage() {
+  const input = document.getElementById('chatMessageInput');
+  const message = input.value.trim();
+  if (!message || !currentUser) return;
+
+  input.value = '';
+  try {
+    const res = await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: currentUser.username,
+        name: currentUser.name,
+        message: message
+      })
+    });
+    const result = await res.json();
+    if (result.success) {
+      // 즉시 동기화 실행
+      syncChat();
+    }
+  } catch (err) {
+    console.error('Send message error:', err);
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 // 실행 시 로그인 검증

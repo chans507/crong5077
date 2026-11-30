@@ -20,6 +20,9 @@ from server.services import (
     handle_get_monthly_plans,
     handle_add_monthly_plan,
     handle_delete_monthly_plan,
+    handle_get_admin_overview,
+    handle_heartbeat_and_chat,
+    handle_send_chat_message,
 )
 
 PORT = int(os.environ.get("PORT", 8080))
@@ -75,6 +78,20 @@ class PortalHandler(BaseHTTPRequestHandler):
             status, data = handle_get_monthly_plans(month)
             self._send_json(status, data)
 
+        # 5. API: 관리자 종합 현황
+        elif path == "/api/admin/overview":
+            target_date = query.get("date", [None])[0]
+            status, data = handle_get_admin_overview(target_date)
+            self._send_json(status, data)
+
+        # 6. API: 실시간 접속자 & 채팅 폴링 (하트비트)
+        elif path == "/api/chat/sync":
+            username = query.get("username", [None])[0]
+            name = query.get("name", [None])[0]
+            last_id = int(query.get("last_id", [0])[0])
+            status, data = handle_heartbeat_and_chat(username, name, last_id)
+            self._send_json(status, data)
+
         else:
             self.send_response(404)
             self.end_headers()
@@ -104,6 +121,11 @@ class PortalHandler(BaseHTTPRequestHandler):
         # 3. API: 월간 계획 등록
         elif path == "/api/plans":
             status, res = handle_add_monthly_plan(data)
+            self._send_json(status, res)
+
+        # 4. API: 채팅 메시지 전송
+        elif path == "/api/chat/send":
+            status, res = handle_send_chat_message(data)
             self._send_json(status, res)
 
         else:

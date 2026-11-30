@@ -27,6 +27,9 @@
       <button class="tab-btn" id="tabBtn_plans" onclick="switchTab('plans')">
         📅 월간 계획
       </button>
+      <button class="tab-btn" id="tabBtn_admin" onclick="switchTab('admin')" style="display: none;">
+        👑 관리자 대시보드
+      </button>
     </nav>
 
     <!-- 메인 본문 -->
@@ -80,7 +83,61 @@
         </div>
       </section>
 
-      <!-- 탭 2: 월간 계획 -->
+      <!-- 탭 3: 관리자 대시보드 -->
+      <section class="tab-pane" id="tabPane_admin">
+        <!-- 상단 통계 카드 그리드 -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px;">
+          <div class="card" style="margin-bottom: 0; text-align: center; padding: 18px;">
+            <div style="font-size: 13px; color: #64748b; font-weight: 600;">전체 직원</div>
+            <div id="statTotal" style="font-size: 26px; font-weight: 800; color: #0f172a; margin-top: 4px;">0명</div>
+          </div>
+          <div class="card" style="margin-bottom: 0; text-align: center; padding: 18px; border-left: 4px solid #10b981;">
+            <div style="font-size: 13px; color: #10b981; font-weight: 600;">현재 근무중</div>
+            <div id="statWorking" style="font-size: 26px; font-weight: 800; color: #10b981; margin-top: 4px;">0명</div>
+          </div>
+          <div class="card" style="margin-bottom: 0; text-align: center; padding: 18px; border-left: 4px solid #6366f1;">
+            <div style="font-size: 13px; color: #6366f1; font-weight: 600;">퇴근 완료</div>
+            <div id="statDone" style="font-size: 26px; font-weight: 800; color: #6366f1; margin-top: 4px;">0명</div>
+          </div>
+          <div class="card" style="margin-bottom: 0; text-align: center; padding: 18px; border-left: 4px solid #f59e0b;">
+            <div style="font-size: 13px; color: #f59e0b; font-weight: 600;">미출근</div>
+            <div id="statAbsent" style="font-size: 26px; font-weight: 800; color: #f59e0b; margin-top: 4px;">0명</div>
+          </div>
+        </div>
+
+        <!-- 날짜 필터 & 엑셀/CSV 다운로드 컨트롤 -->
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-weight: 700; font-size: 15px;">조회 날짜:</span>
+              <input type="date" id="adminDateInput" onchange="loadAdminOverview()" style="padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+            </div>
+            <button class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="downloadAttendanceCSV()">
+              📥 출퇴근 기록 CSV 다운로드
+            </button>
+          </div>
+
+          <!-- 직원별 당일 상태 테이블 -->
+          <h4 style="font-size: 15px; margin-bottom: 12px; color: #334155;">👥 직원별 출퇴근 현황</h4>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>직원 이름</th>
+                  <th>아이디</th>
+                  <th>첫 출근 시간</th>
+                  <th>마지막 퇴근 시간</th>
+                  <th>상태</th>
+                </tr>
+              </thead>
+              <tbody id="adminEmployeeTableBody">
+                <tr><td colspan="5" style="text-align: center; color: #94a3b8; padding: 20px;">불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
       <section class="tab-pane" id="tabPane_plans">
         <div class="card">
           <!-- 월 변경 컨트롤 -->
@@ -104,6 +161,45 @@
         </div>
       </section>
     </main>
+
+    <!-- 우측 하단 플로팅 실시간 접속자 및 채팅 위젯 -->
+    <div id="liveChatWidget" class="chat-widget">
+      <!-- 헤더 (클릭 시 접기/열기) -->
+      <div class="chat-widget-header" onclick="toggleChatWidget()">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="online-indicator"></span>
+          <span style="font-weight: 700; font-size: 14px;">실시간 접속 & 채팅</span>
+          <span id="chatOnlineBadge" class="chat-count-badge">1</span>
+        </div>
+        <button id="chatToggleBtn" class="chat-minimize-btn">−</button>
+      </div>
+
+      <!-- 본문 영역 (접속자 목록 + 대화창) -->
+      <div id="chatWidgetBody" class="chat-widget-body">
+        <!-- 현재 접속자 목록 -->
+        <div class="online-users-box">
+          <div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px;">
+            🟢 현재 접속 중 (<span id="onlineCountText">1명</span>)
+          </div>
+          <div id="onlineUsersList" class="online-users-chips">
+            <!-- 칩 형태로 표시 -->
+          </div>
+        </div>
+
+        <!-- 메시지 리스트 -->
+        <div id="chatMessagesBox" class="chat-messages-box">
+          <div style="text-align: center; color: #94a3b8; font-size: 12px; margin-top: 15px;">
+            반갑습니다! 자유롭게 대화해보세요.
+          </div>
+        </div>
+
+        <!-- 메시지 입력창 -->
+        <div class="chat-input-row">
+          <input type="text" id="chatMessageInput" placeholder="메시지 입력..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+          <button class="chat-send-btn" onclick="sendChatMessage()">전송</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/static/js/main.js"></script>

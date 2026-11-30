@@ -49,6 +49,27 @@ def init_db():
         )
     """)
     
+    # 4. 실시간 접속자 세션 테이블 (마지막 활동 시간 기록)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS active_sessions (
+            username TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            last_seen INTEGER NOT NULL
+        )
+    """)
+    
+    # 5. 실시간 채팅 메시지 테이블
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL,
+            name TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            timestamp INTEGER NOT NULL
+        )
+    """)
+    
     # 기본 테스트 계정 생성 (없는 경우)
     default_users = [
         ("admin", "1234", "관리자", "admin"),
