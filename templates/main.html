@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>대시보드 - 직원 포털</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-container" id="appContainer" style="display: flex;">
+    <!-- 상단 네비게이션 헤더 -->
+    <header class="navbar">
+      <div class="brand">
+        🏢 <span>스마트 직원 관리 포털</span>
+      </div>
+      <div class="user-info">
+        <span id="navUserName" style="font-weight: 600; color: #1e293b;"></span>
+        <button class="btn-logout" onclick="doLogout()">🚪 로그아웃</button>
+      </div>
+    </header>
+
+    <!-- 탭 메뉴 헤더 -->
+    <nav class="tabs-header">
+      <button class="tab-btn active" id="tabBtn_attendance" onclick="switchTab('attendance')">
+        ⏰ 출퇴근 체크
+      </button>
+      <button class="tab-btn" id="tabBtn_plans" onclick="switchTab('plans')">
+        📅 월간 계획
+      </button>
+    </nav>
+
+    <!-- 메인 본문 -->
+    <main class="main-content">
+      <!-- 탭 1: 출퇴근 체크 -->
+      <section class="tab-pane active" id="tabPane_attendance">
+        <div class="card">
+          <!-- 실시간 시계 -->
+          <div class="clock-display">
+            <div class="time" id="clockTime">--:--:--</div>
+            <div class="date" id="clockDate">----년 --월 --일</div>
+          </div>
+
+          <!-- 알림 메시지 -->
+          <div id="attendanceMsg" class="alert-box"></div>
+
+          <!-- 출퇴근 원클릭 버튼 -->
+          <div class="action-grid">
+            <button class="btn-action btn-checkin" onclick="checkAttendance('출근')">
+              ☀️ 출근하기
+            </button>
+            <button class="btn-action btn-checkout" onclick="checkAttendance('퇴근')">
+              🌙 퇴근하기
+            </button>
+          </div>
+        </div>
+
+        <!-- 오늘 출퇴근 기록 리스트 -->
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="font-size: 17px; font-weight: 700;">오늘의 출퇴근 현황</h3>
+            <span id="attendanceCount" style="font-size: 13px; color: #64748b;">총 0건</span>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 30%;">시간</th>
+                  <th style="width: 40%;">이름</th>
+                  <th style="width: 30%;">구분</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTableBody">
+                <tr>
+                  <td colspan="3" style="text-align: center; color: #94a3b8; padding: 20px;">기록을 불러오는 중...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 탭 2: 월간 계획 -->
+      <section class="tab-pane" id="tabPane_plans">
+        <div class="card">
+          <!-- 월 변경 컨트롤 -->
+          <div class="calendar-controls">
+            <button class="btn-month" onclick="changeMonth(-1)">◀ 이전 달</button>
+            <h3 id="currentMonthDisplay">----년 --월</h3>
+            <button class="btn-month" onclick="changeMonth(1)">다음 달 ▶</button>
+          </div>
+
+          <!-- 계획 추가 입력 폼 -->
+          <div class="plan-input-row">
+            <input type="date" id="planDateInput">
+            <input type="text" id="planTextInput" placeholder="새 계획/일정을 입력하세요 (예: 거래처 미팅, 프로젝트 마감 등)" onkeydown="if(event.key==='Enter') addPlan()">
+            <button class="btn-add-plan" onclick="addPlan()">+ 일정 등록</button>
+          </div>
+
+          <!-- 계획 목록 -->
+          <div id="planListContainer" style="margin-top: 20px;">
+            <!-- 자바스크립트로 동적 렌더링 -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/js/main.js"></script>
+</body>
+</html>

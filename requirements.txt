@@ -1,0 +1,1 @@
+# Python 표준 라이브러리(http.server, sqlite3)로 구현되어 추가 외부 패키지가 필요 없습니다.
